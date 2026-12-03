@@ -12,7 +12,18 @@ This repository is the deployable site. Each scene is a self-contained HTML docu
 
 ## Find the relevant code
 
-Each page has a `#fruit-picker` navigation element, a `#fragment` shader, and buttons with IDs `play`, `more`, `pause`, and `reset`. Search for a specific ID or function to avoid printing a large embedded image or geometry payload. For UI changes shared by all scenes, inspect the corresponding code in all five files.
+All five HTML files use the same entry points.
+
+| To work on | Find |
+| --- | --- |
+| Fruit picker and pour buttons | `#fruit-picker`, `#play`, `#more`, `#pause`, `#reset` |
+| Orbit, zoom, and touch gestures | `createControls` |
+| First pour, extra chocolate, and replay timing | `createPourTimeline` |
+| Contact between chocolate, fruit, and plate | `createPourContactSolver` |
+| WebGL rendering and fragment shading | `createRenderer`, `#fragment` |
+| Software rendering fallback | `createSoftwareRaster` |
+
+To find the contact solver in a scene, run `rg -n -o 'function createPourContactSolver' banana/index.html`. The output gives the line number. For shared UI changes, inspect the corresponding code in all five files.
 
 The [cover](share/chocolate-and-fruits.jpg) appears in the README and the link preview for every fruit. Keep the collection’s share title and the per-fruit page titles distinct.
 

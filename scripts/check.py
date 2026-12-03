@@ -10,6 +10,7 @@ from urllib.parse import unquote, urljoin, urlsplit
 
 PAGES_URL = "https://andydrewie.github.io/chocolate-and-fruits/"
 COVER = "share/chocolate-and-fruits.jpg"
+COLLECTION_TITLE = "Chocolate & Fruits"
 # The strawberry scene lives at the project root.
 SCENES = {
     "Strawberry": ("", "Chocolate & Strawberries"),
@@ -17,6 +18,17 @@ SCENES = {
     "Pear": ("pear/", "Chocolate & Pears"),
     "Peeled banana": ("banana/", "Chocolate & Peeled Banana"),
     "Apple": ("apple/", "Chocolate & Apple"),
+}
+README_SCENES = {
+    "Strawberries": "Strawberry",
+    "Blueberries": "Blueberry",
+    "Pears": "Pear",
+    "Banana": "Peeled banana",
+    "Apple": "Apple",
+}
+THUMBNAILS = {
+    "media/blueberries-pour.jpg": "Blueberry",
+    "media/banana-coating.jpg": "Peeled banana",
 }
 
 
@@ -90,6 +102,59 @@ def is_relative(url):
     return bool(parts.path) and not (parts.scheme or parts.netloc or url.startswith("/"))
 
 
+class ReadmeImages(HTMLParser):
+    """Collect HTML gallery images with their enclosing link destinations."""
+
+    def __init__(self, text):
+        super().__init__()
+        self.images = []
+        self.href = ""
+        self.feed(text)
+        self.close()
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if tag == "a":
+            self.href = attrs.get("href") or ""
+        elif tag == "img":
+            self.images.append((attrs.get("src") or "", self.href))
+
+    def handle_endtag(self, tag):
+        if tag == "a":
+            self.href = ""
+
+
+def check_readme(root, base):
+    text = (root / "README.md").read_text(encoding="utf-8")
+    errors = []
+    images = ReadmeImages(text).images
+    # GitHub renders both inline HTML galleries and linked Markdown images.
+    image = r"!\[[^\]]*\]\(\s*<?([^\s)>]+)>?\s*\)"
+    images.extend(re.findall(r"\[\s*" + image + r"\s*\]\(\s*<?([^\s)>]+)", text))
+    sources = re.findall(image, text) + [src for src, _ in images]
+    local = {urljoin(base, src) for src in sources if is_relative(src)}
+    if urljoin(base, COVER) not in local:
+        errors.append(f"README.md: embed the cover using a relative path to {COVER}")
+
+    for path, scene in THUMBNAILS.items():
+        file = root / path
+        if not file.is_file() or not file.stat().st_size:
+            errors.append(f"README.md: missing or empty thumbnail {path}")
+        target = urljoin(base, SCENES[scene][0])
+        thumbnail = urljoin(base, path)
+        links = [href for src, href in images if is_relative(src) and urljoin(base, src) == thumbnail]
+        if not links or any(href != target for href in links):
+            errors.append(f"README.md: link the thumbnail {path} to {target}")
+
+    named = re.findall(r"(?<!!)\[([^\[\]]+)\]\(\s*<?([^\s)>]+)", text)
+    for label, scene in README_SCENES.items():
+        target = urljoin(base, SCENES[scene][0])
+        links = [href for name, href in named if name == label]
+        if not links or any(href != target for href in links):
+            errors.append(f"README.md: link {label} to {target}")
+    return errors
+
+
 def check(root, base):
     errors = []
     cover_url = urljoin(base, COVER)
@@ -105,7 +170,10 @@ def check(root, base):
         issues = []
         if page.title.strip() != title:
             issues.append(f"expected <title>{title}</title>")
-        expected = {"og:url": url, "og:image": cover_url, "twitter:image": cover_url}
+        expected = {
+            "og:url": url, "og:image": cover_url, "twitter:image": cover_url,
+            "og:title": COLLECTION_TITLE, "twitter:title": COLLECTION_TITLE,
+        }
         if "twitter:url" in page.meta:
             expected["twitter:url"] = url
         for key, value in expected.items():
@@ -134,11 +202,7 @@ def check(root, base):
         with (root / COVER).open("rb") as image:
             if image.read(3) != b"\xff\xd8\xff":
                 errors.append(f"{COVER}: expected a JPEG image")
-        readme = (root / "README.md").read_text(encoding="utf-8")
-        embeds = re.findall(r"!\[[^\]]*\]\(\s*<?([^\s)>]+)", readme)
-        embeds.extend(re.findall(r"""<img\b[^>]*?\bsrc\s*=\s*["']([^"']+)["']""", readme, re.I))
-        if not any(is_relative(src) and urljoin(base, src) == cover_url for src in embeds):
-            errors.append(f"README.md: embed the cover using a relative path to {COVER}")
+        errors.extend(check_readme(root, base))
     except (OSError, UnicodeError) as exc:
         errors.append(str(exc))
     return errors
@@ -155,4 +219,4 @@ if __name__ == "__main__":
     problems = check(args.root.resolve(), base_url)
     if problems:
         sys.exit("\n".join(problems))
-    print("Verified all five scene titles, fruit links, page assets, share cards, and the README cover.")
+    print("Verified scene titles, fruit links, page assets, share cards, and README links and images.")
