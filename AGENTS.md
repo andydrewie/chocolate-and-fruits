@@ -25,7 +25,7 @@ All five HTML files use the same entry points.
 
 To find the contact solver in a scene, run `rg -n -o 'function createPourContactSolver' banana/index.html`. The output gives the line number. For shared UI changes, inspect the corresponding code in all five files.
 
-The [cover](share/chocolate-and-fruits.jpg) appears in the README and the link preview for every fruit. Keep the collection’s share title and the per-fruit page titles distinct.
+The README picker uses the five dry opening frames in [media/](media/). Each picture and fruit name share a link to that scene. All five live pages use the [collection cover](share/chocolate-and-fruits.jpg) for messaging and social previews.
 
 ## Run and verify
 

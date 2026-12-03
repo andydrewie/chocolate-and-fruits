@@ -1,29 +1,40 @@
 # Chocolate & Fruits
 
-Pick one of five fruits and pour melted chocolate over it in 3D. Turn the plate to watch the drips from any angle.
+Choose a fruit to open its plate in 3D.
 
-**[Try the chocolate pour →](https://andydrewie.github.io/chocolate-and-fruits/)**
+<table>
+  <tr>
+    <td colspan="2">
+      <a href="https://andydrewie.github.io/chocolate-and-fruits/"><img src="media/strawberries.jpg" alt="Three bright red strawberries with green tops on a white plate." width="100%"><br><strong>Strawberries</strong></a>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="https://andydrewie.github.io/chocolate-and-fruits/blueberry/"><img src="media/blueberries.jpg" alt="Three dusty-blue berries with dimpled crowns." width="100%"><br><strong>Blueberries</strong></a>
+    </td>
+    <td width="50%" valign="top">
+      <a href="https://andydrewie.github.io/chocolate-and-fruits/pear/"><img src="media/pears.jpg" alt="Three yellow-green pears, one standing between two resting on their sides." width="100%"><br><strong>Pears</strong></a>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="https://andydrewie.github.io/chocolate-and-fruits/banana/"><img src="media/banana.jpg" alt="A curved ivory banana with gently tapered ends." width="100%"><br><strong>Peeled Banana</strong></a>
+    </td>
+    <td width="50%" valign="top">
+      <a href="https://andydrewie.github.io/chocolate-and-fruits/apple/"><img src="media/apple.jpg" alt="A single red apple with streaked skin and a short stem." width="100%"><br><strong>Apple</strong></a>
+    </td>
+  </tr>
+</table>
 
-[![Melted chocolate pours over strawberries beside blueberries, a pear, a peeled banana, and a red apple on a white plate.](share/chocolate-and-fruits.jpg)](https://andydrewie.github.io/chocolate-and-fruits/)
+Swipe or drag to turn the plate. Pinch or scroll to zoom. The fruit picker at the top of each scene lets you switch plates.
 
-## Pick your plate
+<details>
+<summary><strong>How it works and how to run it locally</strong></summary>
 
-[Strawberries](https://andydrewie.github.io/chocolate-and-fruits/) · [Blueberries](https://andydrewie.github.io/chocolate-and-fruits/blueberry/) · [Pears](https://andydrewie.github.io/chocolate-and-fruits/pear/) · [Banana](https://andydrewie.github.io/chocolate-and-fruits/banana/) · [Apple](https://andydrewie.github.io/chocolate-and-fruits/apple/)
+Each fruit is a self-contained HTML scene. Its geometry, lighting, and motion are generated in the browser. The five previews above come from the opening frames.
 
-<a href="https://andydrewie.github.io/chocolate-and-fruits/blueberry/"><img src="media/blueberries-pour.jpg" width="352" alt="Open the blueberry scene. Chocolate coats the center berry and drips onto the plate."></a> <a href="https://andydrewie.github.io/chocolate-and-fruits/banana/"><img src="media/banana-coating.jpg" width="352" alt="Open the banana scene. Chocolate coats the curved banana and pools beneath its peeled tips."></a>
+From the repository root, run `python3 -m http.server 8000`, then open [localhost:8000](http://localhost:8000/).
 
-Tap **Start pour** for the first drizzle. **More chocolate** adds a second pour that coats the fruit and fills the plate. **Replay pour** lets you start fresh.
+[Scene files, controls, and verification steps](AGENTS.md)
 
-- **On a phone** — Swipe sideways to turn the plate. Pull down to zoom in, or pinch with two fingers.
-- **With a mouse** — Drag to turn and scroll to zoom.
-- **With a keyboard** — Focus the scene, use the arrow keys to rotate, and press `+` or `-` to zoom.
-
-The camera resumes its slow orbit after three idle seconds if motion is enabled and the camera is unpaused.
-
-## Behind the scenes
-
-The five interactive scenes run in your browser. Their fruit geometry, lighting, and chocolate flow are generated in code. The two previews above are frames from the scenes. The cover is a separately generated image.
-
-To run locally, use `python3 -m http.server 8000` from the repository root and open [localhost:8000](http://localhost:8000/).
-
-[Scene files, controls, and verification steps for contributors and agents](AGENTS.md)
+</details>

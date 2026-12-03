@@ -11,24 +11,13 @@ from urllib.parse import unquote, urljoin, urlsplit
 PAGES_URL = "https://andydrewie.github.io/chocolate-and-fruits/"
 COVER = "share/chocolate-and-fruits.jpg"
 COLLECTION_TITLE = "Chocolate & Fruits"
-# The strawberry scene lives at the project root.
+# Fruit-picker label: Pages route, visible scene name, dry preview filename.
 SCENES = {
-    "Strawberry": ("", "Chocolate & Strawberries"),
-    "Blueberry": ("blueberry/", "Chocolate & Blueberries"),
-    "Pear": ("pear/", "Chocolate & Pears"),
-    "Peeled banana": ("banana/", "Chocolate & Peeled Banana"),
-    "Apple": ("apple/", "Chocolate & Apple"),
-}
-README_SCENES = {
-    "Strawberries": "Strawberry",
-    "Blueberries": "Blueberry",
-    "Pears": "Pear",
-    "Banana": "Peeled banana",
-    "Apple": "Apple",
-}
-THUMBNAILS = {
-    "media/blueberries-pour.jpg": "Blueberry",
-    "media/banana-coating.jpg": "Peeled banana",
+    "Strawberry": ("", "Strawberries", "strawberries.jpg"),
+    "Blueberry": ("blueberry/", "Blueberries", "blueberries.jpg"),
+    "Pear": ("pear/", "Pears", "pears.jpg"),
+    "Peeled banana": ("banana/", "Peeled Banana", "banana.jpg"),
+    "Apple": ("apple/", "Apple", "apple.jpg"),
 }
 
 
@@ -102,63 +91,87 @@ def is_relative(url):
     return bool(parts.path) and not (parts.scheme or parts.netloc or url.startswith("/"))
 
 
-class ReadmeImages(HTMLParser):
-    """Collect HTML gallery images with their enclosing link destinations."""
+class ReadmeGallery(HTMLParser):
+    """Read a card's image, visible text and destination from the same anchor."""
 
     def __init__(self, text):
         super().__init__()
+        self.cards = []
+        self.unlinked_images = []
+        self.href = None
+        self.text = []
         self.images = []
-        self.href = ""
         self.feed(text)
         self.close()
 
     def handle_starttag(self, tag, attrs):
-        attrs = dict(attrs)
+        a = dict(attrs)
         if tag == "a":
-            self.href = attrs.get("href") or ""
+            self.href = a.get("href") or ""
+            self.text = []
+            self.images = []
         elif tag == "img":
-            self.images.append((attrs.get("src") or "", self.href))
+            src = a.get("src") or ""
+            if self.href is None:
+                self.unlinked_images.append(src)
+            else:
+                self.images.append((src, (a.get("alt") or "").strip()))
+
+    def handle_data(self, text):
+        if self.href is not None:
+            self.text.append(text)
 
     def handle_endtag(self, tag):
-        if tag == "a":
-            self.href = ""
+        if tag == "a" and self.href is not None:
+            if self.images:
+                label = " ".join("".join(self.text).split())
+                self.cards.append((label, self.href, self.images))
+            self.href = None
 
 
 def check_readme(root, base):
     text = (root / "README.md").read_text(encoding="utf-8")
+    gallery = ReadmeGallery(text)
     errors = []
-    images = ReadmeImages(text).images
-    # GitHub renders both inline HTML galleries and linked Markdown images.
-    image = r"!\[[^\]]*\]\(\s*<?([^\s)>]+)>?\s*\)"
-    images.extend(re.findall(r"\[\s*" + image + r"\s*\]\(\s*<?([^\s)>]+)", text))
-    sources = re.findall(image, text) + [src for src, _ in images]
-    local = {urljoin(base, src) for src in sources if is_relative(src)}
-    if urljoin(base, COVER) not in local:
-        errors.append(f"README.md: embed the cover using a relative path to {COVER}")
-
-    for path, scene in THUMBNAILS.items():
+    expected = {
+        label: (urljoin(base, route), f"media/{filename}")
+        for route, label, filename in SCENES.values()
+    }
+    seen = set()
+    for label, href, images in gallery.cards:
+        if label not in expected:
+            errors.append(f"README.md: missing or unexpected visible fruit label {label!r} at {href!r}")
+            continue
+        if label in seen:
+            errors.append(f"README.md: duplicate card for {label}")
+        seen.add(label)
+        target, path = expected[label]
+        if href != target:
+            errors.append(f"README.md: link {label} to {target}")
+        if len(images) != 1 or images[0][0] != path:
+            errors.append(f"README.md: use one dry preview at {path} for {label}")
+        elif not images[0][1] or images[0][1].casefold() == label.casefold():
+            errors.append(f"README.md: describe the {label} preview in its alt text")
         file = root / path
         if not file.is_file() or not file.stat().st_size:
-            errors.append(f"README.md: missing or empty thumbnail {path}")
-        target = urljoin(base, SCENES[scene][0])
-        thumbnail = urljoin(base, path)
-        links = [href for src, href in images if is_relative(src) and urljoin(base, src) == thumbnail]
-        if not links or any(href != target for href in links):
-            errors.append(f"README.md: link the thumbnail {path} to {target}")
+            errors.append(f"README.md: missing or empty preview {path}")
+    for label in sorted(expected.keys() - seen):
+        errors.append(f"README.md: missing card for {label}")
 
-    named = re.findall(r"(?<!!)\[([^\[\]]+)\]\(\s*<?([^\s)>]+)", text)
-    for label, scene in README_SCENES.items():
-        target = urljoin(base, SCENES[scene][0])
-        links = [href for name, href in named if name == label]
-        if not links or any(href != target for href in links):
-            errors.append(f"README.md: link {label} to {target}")
+    # A collection share card or old pour still outside the gallery would
+    # reveal the result before a visitor chooses a fruit.
+    markdown_images = re.findall(r"!\[[^\]]*\]\(\s*<?([^\s)>]+)", text)
+    scene_dirs = (urljoin(base, "media/"), urljoin(base, "share/"))
+    for src in gallery.unlinked_images + markdown_images:
+        if urljoin(base, src).startswith(scene_dirs):
+            errors.append(f"README.md: scene image {src!r} must appear in a labeled fruit card")
     return errors
 
 
 def check(root, base):
     errors = []
     cover_url = urljoin(base, COVER)
-    for label, (route, title) in SCENES.items():
+    for label, (route, scene, _) in SCENES.items():
         file = root / route / "index.html"
         try:
             page = Page(file.read_text(encoding="utf-8"))
@@ -168,6 +181,7 @@ def check(root, base):
         url = urljoin(base, route)
         page_base = urljoin(url, page.base)
         issues = []
+        title = f"Chocolate & {scene}"
         if page.title.strip() != title:
             issues.append(f"expected <title>{title}</title>")
         expected = {
@@ -219,4 +233,4 @@ if __name__ == "__main__":
     problems = check(args.root.resolve(), base_url)
     if problems:
         sys.exit("\n".join(problems))
-    print("Verified scene titles, fruit links, page assets, share cards, and README links and images.")
+    print("Verified scene titles, fruit links, page assets, share cards, and all five README fruit cards.")
